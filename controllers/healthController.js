@@ -1,3 +1,4 @@
+
 const sequelize = require("../config/database");
 const redisConnection = require("../config/redis");
 
@@ -11,14 +12,14 @@ async function healthCheck(req, res) {
   try {
     await sequelize.authenticate();
     checks.database = "ok";
-  } catch (error) {
+  } catch {
     checks.database = "error";
   }
 
   try {
     await redisConnection.ping();
     checks.redis = "ok";
-  } catch (error) {
+  } catch {
     checks.redis = "error";
   }
 
