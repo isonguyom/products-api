@@ -75,3 +75,7 @@ test("should return null when a product does not exist", async () => {
 
   assert.strictEqual(product, null);
 });
+
+test.after(async () => {
+  await sequelize.close();
+});

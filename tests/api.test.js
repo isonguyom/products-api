@@ -12,6 +12,10 @@ const productService = require("../services/productService");
 const { User, RefreshToken } = require("../models");
 const { registerUser } = require("../services/authService");
 
+const orderQueue = require("../queues/orderQueue");
+const sequelize = require("../config/database");
+const redisConnection = require("../config/redis");
+
 const request = supertest(app);
 
 test("should return 404 error when route is not found", async () => {
@@ -243,4 +247,10 @@ test("should allow an admin to access the admin users endpoint", async () => {
     .set("Authorization", `Bearer ${adminToken}`);
 
   assert.strictEqual(response.statusCode, 200);
+});
+
+test.after(async () => {
+  await orderQueue.close();
+  await sequelize.close();
+  await redisConnection.quit();
 });
