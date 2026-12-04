@@ -1,0 +1,77 @@
+require("dotenv").config();
+process.env.NODE_ENV = "test";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const sequelize = require("../config/database");
+const { Product } = require("../models");
+
+const { testProduct } = require("./fixtures/productFixture");
+
+test("should create and persist a product in the database", async () => {
+  await sequelize.authenticate();
+
+  const product = await Product.create(testProduct);
+
+  assert.ok(product.id);
+  assert.strictEqual(product.name, testProduct.name);
+  assert.strictEqual(Number(product.price), Number(testProduct.price));
+  assert.strictEqual(product.stock, testProduct.stock);
+
+  await product.destroy();
+});
+
+test("should retrieve an existing product from the database", async () => {
+  const product = await Product.create(testProduct);
+
+  try {
+    const foundProduct = await Product.findByPk(product.id);
+
+    assert.ok(foundProduct);
+    assert.strictEqual(foundProduct.id, product.id);
+    assert.strictEqual(foundProduct.name, testProduct.name);
+    assert.strictEqual(Number(foundProduct.price), Number(testProduct.price));
+    assert.strictEqual(foundProduct.stock, testProduct.stock);
+  } finally {
+    await product.destroy();
+  }
+});
+
+test("should update an existing product in the database", async () => {
+  const product = await Product.create(testProduct);
+
+  try {
+    await product.update({
+      name: "Updated Product",
+      price: 4500,
+      stock: 20,
+    });
+
+    const updatedProduct = await Product.findByPk(product.id);
+
+    assert.strictEqual(updatedProduct.name, "Updated Product");
+    assert.strictEqual(Number(updatedProduct.price), 4500);
+    assert.strictEqual(updatedProduct.stock, 20);
+  } finally {
+    await product.destroy();
+  }
+});
+
+test("should delete an existing product from the database", async () => {
+  const product = await Product.create(testProduct);
+
+  await product.destroy();
+
+  const deletedProduct = await Product.findByPk(product.id);
+
+  assert.strictEqual(deletedProduct, null);
+});
+
+test("should return null when a product does not exist", async () => {
+  const product = await Product.findByPk(
+    "00000000-0000-4000-8000-000000000001",
+  );
+
+  assert.strictEqual(product, null);
+});

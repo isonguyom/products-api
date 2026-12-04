@@ -1,0 +1,119 @@
+const express = require("express");
+const helmet = require("helmet");
+const cors = require("cors");
+const logger = require("./utils/logger");
+const pinoHttp = require("pino-http");
+const { randomUUID } = require("node:crypto");
+
+const productRoutes = require("./routes/productRoutes");
+const mongoProductRoutes = require("./routes/mongoProductRoutes");
+const authRoutes = require("./routes/authRoutes");
+const adminRoutes = require("./routes/adminRoutes");
+const customerRoutes = require("./routes/customerRoutes");
+const orderRoutes = require("./routes/orderRoutes");
+const uploadRoutes = require("./routes/uploadRoutes");
+const healthRoutes = require("./routes/healthRoutes");
+
+
+const AppError = require("./utils/AppError");
+const multerErrorHandler = require("./middleware/multerErrorHandler");
+
+const app = express();
+
+app.use(
+  pinoHttp({
+    logger,
+
+    genReqId: () => randomUUID(),
+
+    serializers: {
+      req(req) {
+        return {
+          id: req.id,
+          method: req.method,
+          url: req.url,
+          remoteAddress: req.remoteAddress,
+        };
+      },
+
+      res(res) {
+        return {
+          statusCode: res.statusCode,
+        };
+      },
+    },
+  }),
+);
+
+app.use((req, res, next) => {
+  res.setHeader("X-Request-Id", req.id);
+  next();
+});
+
+app.use(helmet());
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  }),
+);
+app.use(express.json());
+
+// Health check endpoint
+app.use("/api/health", healthRoutes);
+
+// PostgreSQL / Sequelize endpoints
+app.use("/api/products", productRoutes);
+
+// MongoDB / Mongoose endpoints
+app.use("/api/mongo/products", mongoProductRoutes);
+
+// Authentication endpoints
+app.use("/api/auth", authRoutes);
+
+// Admin endpoints
+app.use("/api/admin", adminRoutes);
+
+// Customer endpoints
+app.use("/api/customers", customerRoutes);
+
+// Order endpoints
+app.use("/api/orders", orderRoutes);
+
+// File upload endpoint
+app.use("/api/uploads", uploadRoutes);
+
+// Multer-specific error handling
+app.use(multerErrorHandler);
+
+// 404 handler
+app.use((req, res, next) => {
+  next(new AppError("Route not found", 404));
+});
+
+// Global error handler
+app.use((err, req, res, next) => {
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  // Operational errors are expected application errors.
+  if (err.isOperational) {
+    return res.status(err.statusCode).json({
+      status: err.status,
+      message: err.message,
+      details: err.details,
+    });
+  }
+
+  // Unexpected errors should be logged but not exposed.
+  req.log.error({ err }, "Unexpected application error");
+
+  return res.status(500).json({
+    status: "error",
+    message: "An unexpected error occurred",
+  });
+});
+
+module.exports = app;
