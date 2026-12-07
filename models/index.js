@@ -7,6 +7,7 @@ const RefreshToken = require("./RefreshToken");
 const PasswordReset = require("./PasswordReset");
 const AuditLog = require("./AuditLog");
 const IdempotencyKey = require("./IdempotencyKey");
+const OutboxEvent = require("./OutboxEvent");
 
 // Customer - Order
 Customer.hasMany(Order, {
@@ -104,4 +105,5 @@ module.exports = {
   PasswordReset,
   AuditLog,
   IdempotencyKey,
+  OutboxEvent,
 };

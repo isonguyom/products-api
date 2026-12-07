@@ -1,5 +1,11 @@
 const sequelize = require("../config/database");
-const { Order, Customer, OrderItem, IdempotencyKey } = require("../models");
+const {
+  Order,
+  Customer,
+  OrderItem,
+  IdempotencyKey,
+  OutboxEvent,
+} = require("../models");
 const AppError = require("../utils/AppError");
 
 async function getOrderById(orderId, userId, userRole) {
@@ -27,7 +33,6 @@ async function getOrderById(orderId, userId, userRole) {
 
   return order;
 }
-
 
 async function createOrder(customerId, items, idempotencyKey) {
   const transaction = await sequelize.transaction();
@@ -61,6 +66,16 @@ async function createOrder(customerId, items, idempotencyKey) {
     }));
 
     await OrderItem.bulkCreate(orderItems, { transaction });
+
+    await OutboxEvent.create(
+      {
+        event_type: "order.created",
+        payload: {
+          orderId: order.id,
+        },
+      },
+      { transaction },
+    );
 
     await IdempotencyKey.create(
       {
@@ -96,7 +111,6 @@ async function createOrder(customerId, items, idempotencyKey) {
     throw error;
   }
 }
-
 
 module.exports = {
   getOrderById,

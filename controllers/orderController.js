@@ -57,15 +57,6 @@ async function createOrder(req, res, next) {
       idempotencyKey,
     );
 
-    await orderQueue.add(
-      "sendOrderConfirmation",
-      {
-        orderId: order.id,
-      },
-      {
-        jobId: `order-confirmation-${order.id}`,
-      },
-    );
 
     return res.status(201).json({
       message: "Order created successfully",

@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const app = require("./app");
@@ -10,16 +9,35 @@ require("./models");
 
 require("./workers/orderWorker");
 
+const processOutboxEvents = require("./processors/outboxProcessor");
+
 const port = process.env.PORT || 8080;
 
 const logger = require("./utils/logger");
 
+let isProcessingOutbox = false;
+
+function startOutboxProcessor() {
+  setInterval(async () => {
+    if (isProcessingOutbox) return;
+
+    isProcessingOutbox = true;
+
+    try {
+      await processOutboxEvents();
+    } catch (error) {
+      logger.error({ err: error }, "Outbox processing cycle failed");
+    } finally {
+      isProcessingOutbox = false;
+    }
+  }, 5000);
+}
 
 async function startServer() {
   try {
     logger.info(
       { port, environment: process.env.NODE_ENV },
-      "Starting application"
+      "Starting application",
     );
 
     // Connect to PostgreSQL
@@ -34,15 +52,14 @@ async function startServer() {
     // Connect to MongoDB
     await connectMongoDB();
 
+    startOutboxProcessor();
+
     // Start Express server after both connections succeed
     app.listen(port, () => {
       logger.info({ port }, "Server started successfully");
     });
   } catch (error) {
-    logger.error(
-      { err: error },
-      "Unable to start the server"
-    );
+    logger.error({ err: error }, "Unable to start the server");
 
     process.exit(1);
   }
