@@ -1,7 +1,15 @@
 const Product = require("../models/product");
 
-async function findAll() {
-  return Product.findAll();
+async function findAll(page = 1, limit = 10) {
+  const offset = (page - 1) * limit;
+
+  return Product.findAndCountAll({
+    attributes: ["id", "name", "price"],
+    limit,
+    offset,
+    order: [["createdAt", "DESC"]],
+    raw: true,
+  });
 }
 
 async function findById(id) {

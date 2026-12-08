@@ -2,12 +2,39 @@ const productService = require("../services/productService");
 
 async function getAllProducts(req, res, next) {
   try {
-    req.log.info("Fetching all products");
+    const page = req.query.page === undefined ? 1 : Number(req.query.page);
 
-    const products = await productService.getAllProducts();
-    req.log.info({ count: products.length }, "Products fetched successfully");
+    const limit = req.query.limit === undefined ? 10 : Number(req.query.limit);
 
-    return res.status(200).json({ data: products });
+    if (
+      !Number.isInteger(page) ||
+      !Number.isInteger(limit) ||
+      page < 1 ||
+      limit < 1 ||
+      limit > 100
+    ) {
+      return res.status(400).json({
+        error: "Invalid pagination parameters",
+      });
+    }
+
+    req.log.info({ page, limit }, "Fetching products");
+
+    const result = await productService.getAllProducts(page, limit);
+
+    const totalPages = Math.ceil(result.count / limit);
+
+    res.set("Cache-Control", "private, max-age=30");
+
+    return res.status(200).json({
+      data: result.rows,
+      pagination: {
+        totalItems: result.count,
+        currentPage: page,
+        pageSize: limit,
+        totalPages,
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -26,6 +53,7 @@ async function getProductById(req, res, next) {
     }
 
     req.log.info({ id: product.id }, "Product fetched successfully");
+    res.set("Cache-Control", "private, max-age=30");
     return res.status(200).json({ data: product });
   } catch (error) {
     next(error);
