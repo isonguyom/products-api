@@ -8,6 +8,7 @@ const PasswordReset = require("./PasswordReset");
 const AuditLog = require("./AuditLog");
 const IdempotencyKey = require("./IdempotencyKey");
 const OutboxEvent = require("./OutboxEvent");
+const WebhookEvent = require("./WebhookEvent");
 
 // Customer - Order
 Customer.hasMany(Order, {
@@ -106,4 +107,5 @@ module.exports = {
   AuditLog,
   IdempotencyKey,
   OutboxEvent,
+  WebhookEvent,
 };

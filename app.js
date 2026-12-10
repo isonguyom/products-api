@@ -13,6 +13,8 @@ const customerRoutes = require("./routes/customerRoutes");
 const orderRoutes = require("./routes/orderRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
 const healthRoutes = require("./routes/healthRoutes");
+const externalProductRoutes = require("./routes/externalProductRoutes");
+const webhookRoutes = require("./routes/webhookRoutes");
 
 
 const AppError = require("./utils/AppError");
@@ -58,7 +60,13 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
 );
-app.use(express.json());
+app.use(
+  express.json({
+    verify: (req, res, buf) => {
+      req.rawBody = buf;
+    },
+  }),
+);
 
 // Health check endpoint
 app.use("/api/health", healthRoutes);
@@ -83,6 +91,12 @@ app.use("/api/orders", orderRoutes);
 
 // File upload endpoint
 app.use("/api/uploads", uploadRoutes);
+
+// External products endpoint
+app.use("/api/external-products", externalProductRoutes);
+
+// Webhook endpoints
+app.use("/api/webhooks", webhookRoutes);
 
 // Multer-specific error handling
 app.use(multerErrorHandler);

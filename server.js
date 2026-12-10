@@ -9,6 +9,8 @@ require("./models");
 
 require("./workers/orderWorker");
 
+require("./workers/webhookWorker");
+
 const processOutboxEvents = require("./processors/outboxProcessor");
 
 const port = process.env.PORT || 8080;

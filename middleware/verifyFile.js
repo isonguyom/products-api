@@ -5,7 +5,10 @@ const crypto = require("crypto");
 async function verifyFile(req, res, next) {
   try {
     if (!req.file) {
-      return next();
+      return res.status(400).json({
+        status: "fail",
+        message: "Please upload a file.",
+      });
     }
 
     const { fileTypeFromFile } = await import("file-type");
@@ -14,6 +17,7 @@ async function verifyFile(req, res, next) {
 
     const allowedTypes = ["image/jpeg", "image/png", "application/pdf"];
 
+    // Validate actual file content
     if (
       !detectedType ||
       !allowedTypes.includes(detectedType.mime) ||
@@ -25,6 +29,21 @@ async function verifyFile(req, res, next) {
         status: "fail",
         message:
           "Invalid file content. Only JPEG, PNG, and PDF files are allowed.",
+      });
+    }
+
+    // Validate original filename extension
+    const originalExtension = path
+      .extname(req.file.originalname)
+      .toLowerCase()
+      .slice(1);
+
+    if (originalExtension !== detectedType.ext) {
+      await fs.unlink(req.file.path);
+
+      return res.status(400).json({
+        status: "fail",
+        message: "File extension mismatch.",
       });
     }
 
