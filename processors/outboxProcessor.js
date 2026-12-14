@@ -1,7 +1,9 @@
-const { OutboxEvent } = require("../models");
+const { OutboxEvent, Order, Customer } = require("../models");
 const orderQueue = require("../queues/orderQueue");
 const logger = require("../utils/logger");
 const webhookQueue = require("../queues/webhookQueue");
+
+const notificationService = require("../services/notificationService");
 
 async function processOutboxEvents() {
   const pendingEvents = await OutboxEvent.findAll({
@@ -19,9 +21,35 @@ async function processOutboxEvents() {
 
   for (const event of pendingEvents) {
     try {
-
       if (event.event_type === "order.created") {
         const { orderId } = event.payload;
+
+        const order = await Order.findByPk(orderId, {
+          include: [
+            {
+              model: Customer,
+              as: "customer",
+              attributes: ["id", "user_id"],
+            },
+          ],
+        });
+
+        if (!order || !order.customer) {
+          throw new Error(`Order or customer not found for order ${orderId}`);
+        }
+
+        const userId = order.customer.user_id;
+
+        await notificationService.createNotification({
+          userId,
+          type: "order.created",
+          title: "Order Created",
+          message: "Your order has been created successfully.",
+          data: {
+            orderId: order.id,
+          },
+          dedupeKey: `order-created:${order.id}`,
+        });
 
         await orderQueue.add(
           "sendOrderConfirmation",

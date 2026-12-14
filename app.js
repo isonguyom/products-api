@@ -15,7 +15,7 @@ const uploadRoutes = require("./routes/uploadRoutes");
 const healthRoutes = require("./routes/healthRoutes");
 const externalProductRoutes = require("./routes/externalProductRoutes");
 const webhookRoutes = require("./routes/webhookRoutes");
-
+const notificationRoutes = require("./routes/notificationRoutes");
 
 const AppError = require("./utils/AppError");
 const multerErrorHandler = require("./middleware/multerErrorHandler");
@@ -97,6 +97,10 @@ app.use("/api/external-products", externalProductRoutes);
 
 // Webhook endpoints
 app.use("/api/webhooks", webhookRoutes);
+
+// Notification endpoints
+app.use("/api/notifications", notificationRoutes);
+
 
 // Multer-specific error handling
 app.use(multerErrorHandler);

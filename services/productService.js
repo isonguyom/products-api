@@ -1,6 +1,8 @@
 const productRepository = require("../repositories/productRepository");
 const AppError = require("../utils/AppError");
 const cacheService = require("./cacheService");
+const { Op } = require("sequelize");
+const Product = require("../models/product");
 
 function createError(message, statusCode) {
   return new AppError(message, statusCode);
@@ -78,6 +80,14 @@ async function updateProduct(id, input) {
     updates.price = input.price;
   }
 
+  if ("stock" in input) {
+    if (!Number.isInteger(input.stock) || input.stock < 0) {
+      throw createError("Stock must be a non-negative integer", 400);
+    }
+
+    updates.stock = input.stock;
+  }
+
   if (Object.keys(updates).length === 0) {
     throw createError("Provide at least one field to update", 400);
   }
@@ -89,9 +99,40 @@ async function updateProduct(id, input) {
   return product;
 }
 
+async function getProductUpdates(since, until = new Date()) {
+  return Product.findAll({
+    where: {
+      updatedAt: {
+        [Op.gt]: new Date(since),
+        [Op.lte]: new Date(until),
+      },
+    },
+    order: [["updatedAt", "ASC"]],
+    raw: true,
+  });
+}
+
+async function waitForProductUpdates(since, timeoutMs = 25000) {
+  const startTime = Date.now();
+
+  while (Date.now() - startTime < timeoutMs) {
+    const products = await getProductUpdates(since);
+
+    if (products.length > 0) {
+      return products;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+  return [];
+}
+
 module.exports = {
   getAllProducts,
   getProductById,
   createProduct,
   updateProduct,
+  getProductUpdates,
+  waitForProductUpdates,
 };

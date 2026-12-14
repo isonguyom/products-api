@@ -1,4 +1,7 @@
 const productService = require("../services/productService");
+const crypto = require("node:crypto");
+const sseService = require("../services/sseService");
+const websocketService = require("../services/websocketService");
 
 async function getAllProducts(req, res, next) {
   try {
@@ -86,8 +89,115 @@ async function updateProduct(req, res, next) {
       });
     }
 
+    // Broadcast product update to connected SSE clients
+    sseService.broadcast("product-updated", product);
+    await websocketService.broadcastToAll({
+      type: "product-updated",
+      data: product,
+    });
+
     req.log.info({ id: product.id }, "Product updated successfully");
     return res.status(200).json({ data: product });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function getProductUpdates(req, res, next) {
+  try {
+    const { since } = req.query;
+
+    if (!since || Number.isNaN(Date.parse(since))) {
+      return res.status(400).json({
+        error: "A valid since timestamp is required",
+      });
+    }
+
+    const recoveryWatermark = new Date();
+
+    const products = await productService.getProductUpdates(
+      since,
+      recoveryWatermark,
+    );
+
+    return res.status(200).json({
+      data: products,
+      count: products.length,
+      recoveryWatermark: recoveryWatermark.toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function longPollProductUpdates(req, res, next) {
+  try {
+    const { since } = req.query;
+
+    if (!since || Number.isNaN(Date.parse(since))) {
+      return res.status(400).json({
+        error: "A valid since timestamp is required",
+      });
+    }
+
+    const products = await productService.waitForProductUpdates(since);
+
+    return res.status(200).json({
+      data: products,
+      count: products.length,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function subscribeToProductUpdates(req, res, next) {
+  try {
+    const clientId = crypto.randomUUID();
+
+    // Set SSE response headers
+    res.set({
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    });
+
+    res.flushHeaders();
+
+    // Register connected client
+    sseService.addClient(clientId, res);
+
+    // Send a heartbeat every 25 seconds
+    const heartbeat = setInterval(() => {
+      if (res.destroyed || res.writableEnded) {
+        clearInterval(heartbeat);
+        sseService.removeClient(clientId);
+        return;
+      }
+
+      try {
+        res.write(": heartbeat\n\n");
+      } catch (error) {
+        clearInterval(heartbeat);
+        sseService.removeClient(clientId);
+      }
+    }, 25000);
+
+    // Send initial connection event
+    res.write(
+      `event: connected\ndata: ${JSON.stringify({
+        clientId,
+        message: "Connected to product updates",
+      })}\n\n`,
+    );
+
+    // Remove client when connection closes
+    res.on("close", () => {
+      clearInterval(heartbeat);
+      sseService.removeClient(clientId);
+      console.log(`SSE client disconnected: ${clientId}`);
+    });
   } catch (error) {
     next(error);
   }
@@ -98,4 +208,7 @@ module.exports = {
   getProductById,
   createProduct,
   updateProduct,
+  getProductUpdates,
+  longPollProductUpdates,
+  subscribeToProductUpdates,
 };

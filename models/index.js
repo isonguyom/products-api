@@ -9,6 +9,7 @@ const AuditLog = require("./AuditLog");
 const IdempotencyKey = require("./IdempotencyKey");
 const OutboxEvent = require("./OutboxEvent");
 const WebhookEvent = require("./WebhookEvent");
+const Notification = require("./Notification");
 
 // Customer - Order
 Customer.hasMany(Order, {
@@ -96,6 +97,18 @@ IdempotencyKey.belongsTo(Customer, {
   as: "customer",
 });
 
+// User - Notification
+User.hasMany(Notification, {
+  foreignKey: "user_id",
+  as: "notifications",
+  onDelete: "CASCADE",
+});
+
+Notification.belongsTo(User, {
+  foreignKey: "user_id",
+  as: "user",
+});
+
 module.exports = {
   Customer,
   Product,
@@ -108,4 +121,5 @@ module.exports = {
   IdempotencyKey,
   OutboxEvent,
   WebhookEvent,
+  Notification,
 };
