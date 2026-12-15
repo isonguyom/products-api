@@ -1,24 +1,35 @@
 const { Op } = require("sequelize");
 const Product = require("../models/product");
+const productMapper = require("./mappers/productMapper");
+const productUpdateMapper = require("./mappers/productUpdateMapper");
 
 async function findAll(page = 1, limit = 10) {
   const offset = (page - 1) * limit;
 
-  return Product.findAndCountAll({
-    attributes: ["id", "name", "price"],
+  const result = await Product.findAndCountAll({
+    attributes: ["id", "name", "price", "stock"],
     limit,
     offset,
     order: [["createdAt", "DESC"]],
     raw: true,
   });
+
+  return {
+    count: result.count,
+    rows: result.rows.map(productMapper.toDomain),
+  };
 }
 
 async function findById(id) {
-  return Product.findByPk(id);
+  const product = await Product.findByPk(id);
+
+  return productMapper.toDomain(product);
 }
 
 async function create(input) {
-  return Product.create(input);
+  const product = await Product.create(input);
+
+  return productMapper.toDomain(product);
 }
 
 async function update(id, input) {
@@ -28,11 +39,13 @@ async function update(id, input) {
     return null;
   }
 
-  return product.update(input);
+  const updatedProduct = await product.update(input);
+
+  return productMapper.toDomain(updatedProduct);
 }
 
 async function findUpdatedSince(since, until) {
-  return Product.findAll({
+  const products = await Product.findAll({
     where: {
       updatedAt: {
         [Op.gt]: new Date(since),
@@ -42,6 +55,8 @@ async function findUpdatedSince(since, until) {
     order: [["updatedAt", "ASC"]],
     raw: true,
   });
+
+  return products.map(productUpdateMapper.toReadModel);
 }
 
 module.exports = {
