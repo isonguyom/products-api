@@ -26,6 +26,17 @@ async function findById(id) {
   return productMapper.toDomain(product);
 }
 
+async function findByIds(ids) {
+  const products = await Product.findAll({
+    where: {
+      id: ids,
+    },
+    attributes: ["id", "name", "price", "stock"],
+  });
+
+  return products.map(productMapper.toDomain);
+}
+
 async function create(input) {
   const product = await Product.create(input);
 
@@ -62,6 +73,7 @@ async function findUpdatedSince(since, until) {
 module.exports = {
   findAll,
   findById,
+  findByIds,
   create,
   update,
   findUpdatedSince,

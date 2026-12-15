@@ -36,6 +36,32 @@ function createProductService({
     return productRepository.findById(id);
   }
 
+  async function getProductsForOrder(productIds) {
+    if (
+      !Array.isArray(productIds) ||
+      productIds.length === 0 ||
+      productIds.some((id) => typeof id !== "string" || !id.trim())
+    ) {
+      throw createError("A valid list of product IDs is required", 400);
+    }
+
+    if (new Set(productIds).size !== productIds.length) {
+      throw createError("Duplicate product IDs are not allowed", 400);
+    }
+
+    const products = await productRepository.findByIds(productIds);
+
+    if (products.length !== productIds.length) {
+      throw createError("One or more products were not found", 404);
+    }
+
+    return products.map((product) => ({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+    }));
+  }
+
   async function createProductHandler(input) {
     try {
       return await createProduct.execute(input);
@@ -122,6 +148,7 @@ function createProductService({
   return {
     getAllProducts,
     getProductById,
+    getProductsForOrder,
     createProduct: createProductHandler,
     updateProduct,
     getProductUpdates,

@@ -225,3 +225,166 @@ test("should return cached products without querying the repository", async () =
   assert.deepStrictEqual(result, cachedProducts);
   assert.strictEqual(repositoryCalled, false);
 });
+
+test("should return products for order processing", async () => {
+  const products = [
+    {
+      id: "product-1",
+      name: "Laptop",
+      price: 1500,
+      stock: 10,
+    },
+    {
+      id: "product-2",
+      name: "Mouse",
+      price: 50,
+      stock: 20,
+    },
+  ];
+
+  let receivedIds;
+
+  const productRepository = {
+    findByIds: async (ids) => {
+      receivedIds = ids;
+      return products;
+    },
+  };
+
+  const cacheService = {
+    get: async () => null,
+    set: async () => {},
+    invalidateByPattern: async () => {},
+  };
+
+  const productEventService = {
+    publishProductUpdated: async () => {},
+  };
+
+  const service = createProductService({
+    productRepository,
+    cacheService,
+    productEventService,
+  });
+
+  const requestedIds = ["product-1", "product-2"];
+
+  const result = await service.getProductsForOrder(requestedIds);
+
+  assert.deepStrictEqual(receivedIds, requestedIds);
+
+  assert.deepStrictEqual(result, [
+    {
+      id: "product-1",
+      name: "Laptop",
+      price: 1500,
+    },
+    {
+      id: "product-2",
+      name: "Mouse",
+      price: 50,
+    },
+  ]);
+
+  assert.strictEqual(result.length, 2);
+  assert.ok(!("stock" in result[0]));
+});
+
+test("should reject an empty product ID list", async () => {
+  const productRepository = {
+    findByIds: async () => {
+      throw new Error("Repository should not be called");
+    },
+  };
+
+  const cacheService = {
+    get: async () => null,
+    set: async () => {},
+    invalidateByPattern: async () => {},
+  };
+
+  const productEventService = {
+    publishProductUpdated: async () => {},
+  };
+
+  const service = createProductService({
+    productRepository,
+    cacheService,
+    productEventService,
+  });
+
+  await assert.rejects(
+    service.getProductsForOrder([]),
+    {
+      message: "A valid list of product IDs is required",
+    },
+  );
+});
+
+test("should reject duplicate product IDs", async () => {
+  const productRepository = {
+    findByIds: async () => {
+      throw new Error("Repository should not be called");
+    },
+  };
+
+  const cacheService = {
+    get: async () => null,
+    set: async () => {},
+    invalidateByPattern: async () => {},
+  };
+
+  const productEventService = {
+    publishProductUpdated: async () => {},
+  };
+
+  const service = createProductService({
+    productRepository,
+    cacheService,
+    productEventService,
+  });
+
+  await assert.rejects(
+    service.getProductsForOrder(["product-1", "product-1"]),
+    {
+      message: "Duplicate product IDs are not allowed",
+    },
+  );
+});
+
+test("should reject when one or more products are not found", async () => {
+  const productRepository = {
+    findByIds: async () => [
+      {
+        id: "product-1",
+        name: "Laptop",
+        price: 1500,
+        stock: 10,
+      },
+    ],
+  };
+
+  const cacheService = {
+    get: async () => null,
+    set: async () => {},
+    invalidateByPattern: async () => {},
+  };
+
+  const productEventService = {
+    publishProductUpdated: async () => {},
+  };
+
+  const service = createProductService({
+    productRepository,
+    cacheService,
+    productEventService,
+  });
+
+  await assert.rejects(
+    service.getProductsForOrder(["product-1", "product-2"]),
+    {
+      message: "One or more products were not found",
+      statusCode: 404,
+    },
+  );
+});

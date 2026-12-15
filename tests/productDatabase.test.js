@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 
 const sequelize = require("../config/database");
 const { Product } = require("../models");
+const DomainProduct = require("../domain/models/Product");
 const productRepository = require("../repositories/productRepository");
 
 const { testProduct } = require("./fixtures/productFixture");
@@ -95,6 +96,34 @@ test("should find products updated within a given time range", async () => {
     assert.strictEqual(foundProduct.name, testProduct.name);
   } finally {
     await product.destroy();
+  }
+});
+
+test("should retrieve products for order processing", async () => {
+  const product1 = await Product.create(testProduct);
+  const product2 = await Product.create({
+    ...testProduct,
+    name: "Second Test Product",
+  });
+
+  try {
+    const products = await productRepository.findByIds([
+      product1.id,
+      product2.id,
+    ]);
+
+    assert.strictEqual(products.length, 2);
+    assert.deepStrictEqual(
+      products.map((product) => product.id).sort(),
+      [product1.id, product2.id].sort(),
+    );
+
+    products.forEach((product) => {
+      assert.ok(product instanceof DomainProduct);
+    });
+  } finally {
+    await product1.destroy();
+    await product2.destroy();
   }
 });
 
