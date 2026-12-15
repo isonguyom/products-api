@@ -1,7 +1,6 @@
 const productService = require("../services/productService");
 const crypto = require("node:crypto");
 const sseService = require("../services/sseService");
-const websocketService = require("../services/websocketService");
 
 async function getAllProducts(req, res, next) {
   try {
@@ -88,13 +87,6 @@ async function updateProduct(req, res, next) {
         error: "Product not found",
       });
     }
-
-    // Broadcast product update to connected SSE clients
-    sseService.broadcast("product-updated", product);
-    await websocketService.broadcastToAll({
-      type: "product-updated",
-      data: product,
-    });
 
     req.log.info({ id: product.id }, "Product updated successfully");
     return res.status(200).json({ data: product });

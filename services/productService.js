@@ -1,8 +1,7 @@
 const productRepository = require("../repositories/productRepository");
+const productEventService = require("./productEventService");
 const AppError = require("../utils/AppError");
 const cacheService = require("./cacheService");
-const { Op } = require("sequelize");
-const Product = require("../models/product");
 
 function createError(message, statusCode) {
   return new AppError(message, statusCode);
@@ -94,22 +93,18 @@ async function updateProduct(id, input) {
 
   const product = await productRepository.update(id, updates);
 
+  if (!product) {
+    return null;
+  }
+
   await cacheService.invalidateByPattern("products:*");
+  await productEventService.publishProductUpdated(product);
 
   return product;
 }
 
 async function getProductUpdates(since, until = new Date()) {
-  return Product.findAll({
-    where: {
-      updatedAt: {
-        [Op.gt]: new Date(since),
-        [Op.lte]: new Date(until),
-      },
-    },
-    order: [["updatedAt", "ASC"]],
-    raw: true,
-  });
+  return productRepository.findUpdatedSince(since, until);
 }
 
 async function waitForProductUpdates(since, timeoutMs = 25000) {

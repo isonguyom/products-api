@@ -1,3 +1,4 @@
+const { Op } = require("sequelize");
 const Product = require("../models/product");
 
 async function findAll(page = 1, limit = 10) {
@@ -30,9 +31,23 @@ async function update(id, input) {
   return product.update(input);
 }
 
+async function findUpdatedSince(since, until) {
+  return Product.findAll({
+    where: {
+      updatedAt: {
+        [Op.gt]: new Date(since),
+        [Op.lte]: new Date(until),
+      },
+    },
+    order: [["updatedAt", "ASC"]],
+    raw: true,
+  });
+}
+
 module.exports = {
   findAll,
   findById,
   create,
   update,
+  findUpdatedSince,
 };

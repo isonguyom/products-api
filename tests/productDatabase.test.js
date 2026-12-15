@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 
 const sequelize = require("../config/database");
 const { Product } = require("../models");
+const productRepository = require("../repositories/productRepository");
 
 const { testProduct } = require("./fixtures/productFixture");
 
@@ -74,6 +75,27 @@ test("should return null when a product does not exist", async () => {
   );
 
   assert.strictEqual(product, null);
+});
+
+test("should find products updated within a given time range", async () => {
+  const product = await Product.create(testProduct);
+
+  try {
+    const since = new Date(Date.now() - 60 * 1000);
+    const until = new Date(Date.now() + 60 * 1000);
+
+    const updatedProducts = await productRepository.findUpdatedSince(
+      since,
+      until,
+    );
+
+    const foundProduct = updatedProducts.find((item) => item.id === product.id);
+
+    assert.ok(foundProduct);
+    assert.strictEqual(foundProduct.name, testProduct.name);
+  } finally {
+    await product.destroy();
+  }
 });
 
 test.after(async () => {
