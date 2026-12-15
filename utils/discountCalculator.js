@@ -1,10 +1,9 @@
-function discountCalculator(originalPrice, discountPercentage) {
-    if (originalPrice < 0 || discountPercentage < 0 || discountPercentage > 100) {
-        throw new Error("Invalid input");
-    }
+const { calculateDiscount } = require("../services/discountService");
 
-    const discountAmount = originalPrice * (discountPercentage / 100);
-    return originalPrice - discountAmount;
+function discountCalculator(originalPrice, discountPercentage) {
+  return calculateDiscount("percentage", originalPrice, discountPercentage);
 }
 
-module.exports = { discountCalculator };
+module.exports = {
+  discountCalculator,
+};
