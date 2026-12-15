@@ -1,10 +1,17 @@
 const AppError = require("../utils/AppError");
+const createProductUseCase = require("../application/products/createProduct");
+const ValidationError = require("../application/errors/ValidationError");
 
 function createProductService({
   productRepository,
   cacheService,
   productEventService,
 }) {
+  const createProduct = createProductUseCase({
+    productRepository,
+    cacheService,
+  });
+
   function createError(message, statusCode) {
     return new AppError(message, statusCode);
   }
@@ -29,29 +36,16 @@ function createProductService({
     return productRepository.findById(id);
   }
 
-  async function createProduct(input) {
-    if (!input || typeof input !== "object" || Array.isArray(input)) {
-      throw createError("A valid request body is required", 400);
+  async function createProductHandler(input) {
+    try {
+      return await createProduct.execute(input);
+    } catch (error) {
+      if (error instanceof ValidationError) {
+        throw createError(error.message, 400);
+      }
+
+      throw error;
     }
-
-    const { name, price } = input;
-
-    if (typeof name !== "string" || name.trim() === "") {
-      throw createError("A valid product name is required", 400);
-    }
-
-    if (typeof price !== "number" || !Number.isFinite(price) || price <= 0) {
-      throw createError("Price must be a positive number", 400);
-    }
-
-    const product = await productRepository.create({
-      name: name.trim(),
-      price,
-    });
-
-    await cacheService.invalidateByPattern("products:*");
-
-    return product;
   }
 
   async function updateProduct(id, input) {
@@ -128,7 +122,7 @@ function createProductService({
   return {
     getAllProducts,
     getProductById,
-    createProduct,
+    createProduct: createProductHandler,
     updateProduct,
     getProductUpdates,
     waitForProductUpdates,
