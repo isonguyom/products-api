@@ -3,23 +3,6 @@ const customerService = require("../services/customerService");
 
 const AppError = require("../utils/AppError");
 
-const orderQueue = require("../queues/orderQueue");
-
-async function testBackgroundJob(req, res, next) {
-  try {
-    const job = await orderQueue.add("sendOrderConfirmation", {
-      orderId: "test-order-001",
-    });
-
-    return res.status(202).json({
-      message: "Background job queued successfully",
-      jobId: job.id,
-    });
-  } catch (error) {
-    next(error);
-  }
-}
-
 async function getOrder(req, res, next) {
   try {
     const orderId = req.params.orderId;
@@ -57,7 +40,6 @@ async function createOrder(req, res, next) {
       idempotencyKey,
     );
 
-
     return res.status(201).json({
       message: "Order created successfully",
       data: order,
@@ -70,5 +52,4 @@ async function createOrder(req, res, next) {
 module.exports = {
   getOrder,
   createOrder,
-  testBackgroundJob,
 };
