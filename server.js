@@ -1,4 +1,5 @@
 require("dotenv").config();
+const env = require("./config/env");
 
 const http = require("node:http");
 const mongoose = require("mongoose");
@@ -15,9 +16,9 @@ const {
 // Register Sequelize models before syncing.
 require("./models");
 
-const port = process.env.PORT || 8080;
+const port = env.PORT;
 const ENABLE_BACKGROUND_PROCESSING =
-  process.env.ENABLE_BACKGROUND_PROCESSING !== "false";
+  env.ENABLE_BACKGROUND_PROCESSING !== "false";
 
 const orderWorker = ENABLE_BACKGROUND_PROCESSING
   ? require("./workers/orderWorker")
@@ -68,10 +69,7 @@ function startOutboxProcessor() {
 
 async function startServer() {
   try {
-    logger.info(
-      { port, environment: process.env.NODE_ENV },
-      "Starting application",
-    );
+    logger.info({ port, environment: env.NODE_ENV }, "Starting application");
 
     // Connect to PostgreSQL
     await sequelize.authenticate();
