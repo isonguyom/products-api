@@ -19,11 +19,23 @@ async function del(key) {
 }
 
 async function invalidateByPattern(pattern) {
-  const keys = await redisConnection.keys(pattern);
+  let cursor = "0";
 
-  if (keys.length > 0) {
-    await redisConnection.del(...keys);
-  }
+  do {
+    const [nextCursor, keys] = await redisConnection.scan(
+      cursor,
+      "MATCH",
+      pattern,
+      "COUNT",
+      100,
+    );
+
+    cursor = nextCursor;
+
+    if (keys.length > 0) {
+      await redisConnection.del(...keys);
+    }
+  } while (cursor !== "0");
 }
 
 module.exports = {

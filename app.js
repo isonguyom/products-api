@@ -19,6 +19,10 @@ const notificationRoutes = require("./routes/notificationRoutes");
 
 const AppError = require("./utils/AppError");
 const multerErrorHandler = require("./middleware/multerErrorHandler");
+const {
+  metricsMiddleware,
+  metricsHandler,
+} = require("./monitoring/metrics");
 
 const app = express();
 
@@ -51,6 +55,8 @@ app.use((req, res, next) => {
   res.setHeader("X-Request-Id", req.id);
   next();
 });
+app.use(metricsMiddleware);
+app.get("/api/metrics", metricsHandler);
 
 app.use(helmet());
 const frontendOrigin = process.env.FRONTEND_URL || "http://localhost:5173";
@@ -117,8 +123,22 @@ app.use((err, req, res, next) => {
     return next(err);
   }
 
+  const errorContext = {
+    requestId: req.id,
+    method: req.method,
+    path: req.path,
+  };
+
   // Operational errors are expected application errors.
   if (err.isOperational) {
+    // Log operational server errors, but avoid noisy expected 4xx errors.
+    if (err.statusCode >= 500) {
+      req.log.error(
+        { ...errorContext, err },
+        "Operational server error",
+      );
+    }
+
     return res.status(err.statusCode).json({
       status: err.status,
       message: err.message,
@@ -127,7 +147,10 @@ app.use((err, req, res, next) => {
   }
 
   // Unexpected errors should be logged but not exposed.
-  req.log.error({ err }, "Unexpected application error");
+  req.log.error(
+    { ...errorContext, err },
+    "Unexpected application error",
+  );
 
   return res.status(500).json({
     status: "error",

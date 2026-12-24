@@ -14,10 +14,12 @@ async function processOutboxEvents() {
     limit: 10,
   });
 
-  logger.info(
-    { count: pendingEvents.length },
-    "Pending outbox events retrieved",
-  );
+  if (pendingEvents.length > 0) {
+    logger.info(
+      { count: pendingEvents.length },
+      "Pending outbox events retrieved",
+    );
+  }
 
   for (const event of pendingEvents) {
     try {
@@ -118,6 +120,11 @@ async function processOutboxEvents() {
         logger.info(
           { eventId: event.id, provider, webhookEventId: eventId },
           "Webhook outbox event processed successfully",
+        );
+      } else {
+        logger.warn(
+          { eventId: event.id, eventType: event.event_type },
+          "Unsupported outbox event type",
         );
       }
     } catch (error) {
