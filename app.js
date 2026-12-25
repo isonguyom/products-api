@@ -1,4 +1,8 @@
 const express = require("express");
+const swaggerUi = require("swagger-ui-express");
+const YAML = require("yaml");
+const fs = require("node:fs");
+const path = require("node:path");
 const helmet = require("helmet");
 const cors = require("cors");
 const logger = require("./utils/logger");
@@ -19,12 +23,13 @@ const notificationRoutes = require("./routes/notificationRoutes");
 
 const AppError = require("./utils/AppError");
 const multerErrorHandler = require("./middleware/multerErrorHandler");
-const {
-  metricsMiddleware,
-  metricsHandler,
-} = require("./monitoring/metrics");
+const { metricsMiddleware, metricsHandler } = require("./monitoring/metrics");
 
 const app = express();
+
+const openapiDocument = YAML.parse(
+  fs.readFileSync(path.join(__dirname, "docs/api/openapi.yaml"), "utf8"),
+);
 
 app.use(
   pinoHttp({
@@ -73,6 +78,27 @@ app.use(
     verify: (req, res, buf) => {
       req.rawBody = buf;
     },
+  }),
+);
+
+// Swagger documentation
+app.use(
+  "/api/docs",
+  helmet.contentSecurityPolicy({
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "https:"],
+      fontSrc: ["'self'", "data:", "https:"],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+    },
+  }),
+  swaggerUi.serve,
+  swaggerUi.setup(openapiDocument, {
+    explorer: true,
   }),
 );
 
@@ -133,10 +159,7 @@ app.use((err, req, res, next) => {
   if (err.isOperational) {
     // Log operational server errors, but avoid noisy expected 4xx errors.
     if (err.statusCode >= 500) {
-      req.log.error(
-        { ...errorContext, err },
-        "Operational server error",
-      );
+      req.log.error({ ...errorContext, err }, "Operational server error");
     }
 
     return res.status(err.statusCode).json({
@@ -147,10 +170,7 @@ app.use((err, req, res, next) => {
   }
 
   // Unexpected errors should be logged but not exposed.
-  req.log.error(
-    { ...errorContext, err },
-    "Unexpected application error",
-  );
+  req.log.error({ ...errorContext, err }, "Unexpected application error");
 
   return res.status(500).json({
     status: "error",
